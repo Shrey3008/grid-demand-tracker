@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: eia
+    schema: raw
+    description: Raw rows loaded from the EIA API by pipeline/ingest.py.
+    tables:
+      - name: eia_region_hourly
+        description: Hourly demand (D), day-ahead forecast (DF), net generation (NG) and interchange (TI). Period is a UTC hour.
+        columns:
+          - name: period
+            data_tests: [not_null]
+          - name: category
+            data_tests:
+              - accepted_values:
+                  values: ["D", "DF", "NG", "TI"]
+      - name: eia_fuel_daily
+        description: Daily net generation by fuel type. Period is an Eastern-time day.
+        columns:
+          - name: period
+            data_tests: [not_null]

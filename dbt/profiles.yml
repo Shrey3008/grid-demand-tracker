@@ -1,0 +1,14 @@
+# Connection settings. Values come from environment variables so no
+# password is written into the code.
+grid_demand:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('DB_HOST', 'localhost') }}"
+      port: "{{ env_var('DB_PORT', '5433') | int }}"
+      user: "{{ env_var('DB_USER', 'grid') }}"
+      password: "{{ env_var('DB_PASSWORD', 'grid') }}"
+      dbname: "{{ env_var('DB_NAME', 'grid') }}"
+      schema: analytics
+      threads: 4

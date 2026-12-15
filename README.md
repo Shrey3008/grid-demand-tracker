@@ -1,0 +1,77 @@
+# Grid Demand Tracker ⚡
+
+**How fast is electricity demand growing in North Carolina, what's generating it, and how accurate are the utility's own forecasts?**
+
+AI data centers, new factories and population growth are pushing up U.S. power demand faster than it has grown in decades. This project tracks it for the two Duke Energy grid regions that serve North Carolina, using public hourly data from the U.S. Energy Information Administration (EIA).
+
+It is a small but complete data pipeline: **Python → Postgres → dbt → Tableau**, packaged with **Docker Compose** and refreshed every day by **GitHub Actions**.
+
+> 📊 **Dashboard:** _Tableau Public link coming soon_
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[EIA Open Data API<br/>hourly grid data] -->|Python ingest<br/>incremental upsert| B[(Postgres<br/>raw schema)]
+    B -->|dbt models<br/>+ 17 data tests| C[(Postgres<br/>analytics_marts)]
+    C -->|Python export| D[CSV files<br/>exports/]
+    D --> E[Tableau Public<br/>dashboard]
+    F[GitHub Actions<br/>daily 7 AM ET] -.runs.-> A
+```
+
+Everything runs in four Docker containers defined in [`docker-compose.yml`](docker-compose.yml):
+
+| Step | Container | What it does |
+|---|---|---|
+| 1 | `db` | Postgres 16 database. Data lives in a Docker volume, so it survives restarts. |
+| 2 | `ingest` | [`pipeline/ingest.py`](pipeline/ingest.py) calls the EIA API page by page and **upserts** rows into `raw` tables. Later runs re-pull only the last 3 days, because EIA revises recent data. |
+| 3 | `dbt` | [`dbt/models`](dbt/models) clean the raw data (staging views) and build analysis tables (marts). dbt **data tests** check for duplicates, missing keys, invalid categories and impossible values. |
+| 4 | `export` | [`pipeline/export.py`](pipeline/export.py) writes the mart tables to [`exports/`](exports) as CSV for Tableau Public. |
+
+## Data model
+
+| Table | Grain | Key columns |
+|---|---|---|
+| `fct_hourly_demand` | region × hour | actual demand, Duke's day-ahead forecast, forecast error %, net generation, interchange |
+| `fct_daily_demand` | region × day | total and peak demand, forecast accuracy (MAPE), year-over-year change |
+| `fct_daily_generation_mix` | region × day × fuel | MWh by fuel (gas, nuclear, solar, coal…), share of the day's generation, fuel group |
+| `dim_regions` | region | name and area served (from a dbt seed) |
+
+**Regions:** `DUK` = Duke Energy Carolinas (Charlotte, Greensboro, Durham), `CPLE` = Duke Energy Progress East (Raleigh, eastern NC).
+
+## Run it yourself
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a free [EIA API key](https://www.eia.gov/opendata/register.php).
+
+```bash
+git clone https://github.com/Shrey3008/grid-demand-tracker.git
+cd grid-demand-tracker
+cp .env.example .env        # then paste your EIA key into .env
+make run                    # ingest -> dbt build -> export
+```
+
+The first run loads everything since `START_DATE` (default 2024-01-01) and takes a few minutes. Later runs take seconds.
+
+Other commands: `make test` (Python unit tests), `make psql` (SQL prompt on the database), `make down` (stop), `make reset` (delete the database).
+
+## Automation
+
+- [`ci.yml`](.github/workflows/ci.yml): on every push, runs the unit tests and builds the Docker images.
+- [`refresh.yml`](.github/workflows/refresh.yml): every day at 7 AM Eastern, runs the full pipeline in Docker and commits updated CSVs to `exports/`.
+
+## Design notes
+
+- **Why CSV and not a live database connection?** Tableau Public (the free version) can't connect to Postgres. The pipeline exports the final tables instead, and the daily job keeps those files fresh.
+- **Why upsert instead of insert?** EIA publishes data within hours and then corrects it. Re-pulling the last 3 days and updating changed rows keeps the data correct without reloading everything.
+- **Bad readings:** EIA-930 data sometimes has zero or missing demand for an hour. These hours are flagged (`is_missing_demand`) and left out of daily totals instead of being silently deleted.
+- **Time zones:** hourly data arrives in UTC and is converted to Eastern time for daily totals, so a "day" matches what people in North Carolina experience.
+
+## Tech stack
+
+Python 3.12 (requests, psycopg, pytest) · PostgreSQL 16 · dbt Core 1.8 · Docker Compose · GitHub Actions · Tableau Public
+
+## Data source
+
+U.S. Energy Information Administration, [Hourly Electric Grid Monitor (Form EIA-930)](https://www.eia.gov/electricity/gridmonitor/), via the [EIA Open Data API v2](https://www.eia.gov/opendata/). Public domain.

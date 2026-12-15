@@ -1,0 +1,21 @@
+name: grid_demand
+version: "1.0.0"
+config-version: 2
+profile: grid_demand
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+
+models:
+  grid_demand:
+    staging:
+      +schema: staging      # -> analytics_staging
+      +materialized: view   # cheap: just a saved query
+    marts:
+      +schema: marts        # -> analytics_marts
+      +materialized: table  # stored: what Tableau reads
+
+seeds:
+  grid_demand:
+    +schema: marts

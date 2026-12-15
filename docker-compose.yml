@@ -1,0 +1,69 @@
+# The whole pipeline in four containers. Run it with:  make run
+#   db      -> Postgres database (keeps its data in a Docker volume)
+#   ingest  -> Python: EIA API -> raw tables
+#   dbt     -> SQL models + data tests: raw -> analytics tables
+#   export  -> Python: analytics tables -> exports/*.csv for Tableau
+# Each step waits for the one before it to finish successfully.
+
+x-db-env: &db-env
+  DATABASE_URL: postgresql://${DB_USER:-grid}:${DB_PASSWORD:-grid}@db:5432/${DB_NAME:-grid}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-grid}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-grid}
+      POSTGRES_DB: ${DB_NAME:-grid}
+    ports:
+      - "5433:5432"   # 5433 on your Mac, so it won't clash with another Postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-grid} -d ${DB_NAME:-grid}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  ingest:
+    build: ./pipeline
+    command: ["python", "ingest.py"]
+    environment:
+      <<: *db-env
+      EIA_API_KEY: ${EIA_API_KEY:-}
+      REGIONS: ${REGIONS:-DUK,CPLE}
+      START_DATE: ${START_DATE:-2024-01-01}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  dbt:
+    build: ./dbt
+    working_dir: /usr/app
+    command: ["build", "--profiles-dir", "."]
+    volumes:
+      - ./dbt:/usr/app
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-grid}
+      DB_PASSWORD: ${DB_PASSWORD:-grid}
+      DB_NAME: ${DB_NAME:-grid}
+    depends_on:
+      ingest:
+        condition: service_completed_successfully
+
+  export:
+    build: ./pipeline
+    command: ["python", "export.py"]
+    environment:
+      <<: *db-env
+      EXPORT_DIR: /exports
+    volumes:
+      - ./exports:/exports
+    depends_on:
+      dbt:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

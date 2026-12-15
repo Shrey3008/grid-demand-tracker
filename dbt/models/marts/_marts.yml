@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: dim_regions
+    description: Grid regions tracked by the project.
+    columns:
+      - name: region_code
+        data_tests: [unique, not_null]
+
+  - name: fct_hourly_demand
+    description: Hourly demand vs. the utility's day-ahead forecast, per region.
+    columns:
+      - name: hour_key
+        data_tests: [unique, not_null]
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_regions')
+              field: region_code
+
+  - name: fct_daily_demand
+    description: Daily demand, peak, forecast accuracy (MAPE) and year-over-year change.
+    columns:
+      - name: day_key
+        data_tests: [unique, not_null]
+      - name: hours_reported
+        data_tests: [not_null]
+
+  - name: fct_daily_generation_mix
+    description: Daily generation by fuel type and its share of the day's total.
+    columns:
+      - name: mix_key
+        data_tests: [unique, not_null]
+      - name: fuel_group
+        data_tests:
+          - accepted_values:
+              values: ["Renewable", "Nuclear", "Fossil", "Other"]
