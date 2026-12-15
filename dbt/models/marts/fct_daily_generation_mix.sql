@@ -18,7 +18,7 @@ select
     fuel_code,
     fuel_name,
     case
-        when fuel_code in ('SUN', 'WND', 'WAT') then 'Renewable'
+        when fuel_code in ('SUN', 'WND', 'WAT', 'SNB', 'WNB', 'GEO') then 'Renewable'
         when fuel_code = 'NUC' then 'Nuclear'
         when fuel_code in ('NG', 'COL', 'OIL') then 'Fossil'
         else 'Other'

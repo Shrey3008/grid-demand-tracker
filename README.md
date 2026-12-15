@@ -8,6 +8,13 @@ It is a small but complete data pipeline: **Python → Postgres → dbt → Tabl
 
 > 📊 **Dashboard:** _Tableau Public link coming soon_
 
+## What the data shows (Jan 2024 – Dec 2026)
+
+- **Demand is growing every year.** Comparing the same Jan 1 – Dec 14 window, combined demand in the two Duke regions rose from 161.6 TWh (2024) to 164.9 TWh (2025, +2.0%) to 168.0 TWh (2026, +1.9%).
+- **Both regions set all-time peaks in 2026:** 22,348 MW for Duke Energy Carolinas (Aug 17, 5 PM) and 14,329 MW for Duke Energy Progress East (Jan 31, 9 PM, a winter cold snap).
+- **Nuclear is the backbone:** about 52% of Duke Carolinas' and 45% of Duke Progress East's 2026 generation. Gas and coal make up most of the rest.
+- **Duke's day-ahead forecasts are good:** they're off by about 2.5–4% per hour on average (MAPE).
+
 ---
 
 ## Architecture
@@ -15,7 +22,7 @@ It is a small but complete data pipeline: **Python → Postgres → dbt → Tabl
 ```mermaid
 flowchart LR
     A[EIA Open Data API<br/>hourly grid data] -->|Python ingest<br/>incremental upsert| B[(Postgres<br/>raw schema)]
-    B -->|dbt models<br/>+ 17 data tests| C[(Postgres<br/>analytics_marts)]
+    B -->|dbt models<br/>+ 18 data tests| C[(Postgres<br/>analytics_marts)]
     C -->|Python export| D[CSV files<br/>exports/]
     D --> E[Tableau Public<br/>dashboard]
     F[GitHub Actions<br/>daily 7 AM ET] -.runs.-> A
@@ -66,6 +73,7 @@ Other commands: `make test` (Python unit tests), `make psql` (SQL prompt on the 
 - **Why CSV and not a live database connection?** Tableau Public (the free version) can't connect to Postgres. The pipeline exports the final tables instead, and the daily job keeps those files fresh.
 - **Why upsert instead of insert?** EIA publishes data within hours and then corrects it. Re-pulling the last 3 days and updating changed rows keeps the data correct without reloading everything.
 - **Bad readings:** EIA-930 data sometimes has zero or missing demand for an hour. These hours are flagged (`is_missing_demand`) and left out of daily totals instead of being silently deleted.
+- **Missing values in disguise:** in Jan–Feb 2026, EIA published a forecast of **0** for hundreds of Duke Progress East hours. Counted as real forecasts, they made 2026 accuracy look 2.5× worse than it was (9.3% vs 3.8% MAPE). The model now treats a zero forecast as missing, and a dbt warning test (`warn_zero_forecasts_from_source`) reports how many such hours exist on every run (504 today).
 - **Time zones:** hourly data arrives in UTC and is converted to Eastern time for daily totals, so a "day" matches what people in North Carolina experience.
 
 ## Tech stack
