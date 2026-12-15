@@ -6,7 +6,19 @@ AI data centers, new factories and population growth are pushing up U.S. power d
 
 It is a small but complete data pipeline: **Python → Postgres → dbt → Tableau**, packaged with **Docker Compose** and refreshed every day by **GitHub Actions**.
 
-> 📊 **Dashboard:** _Tableau Public link coming soon_
+> 📊 **Dashboard:** _Tableau Public link coming soon_ · workbook: [`tableau/grid_demand_tracker.twb`](tableau/grid_demand_tracker.twb)
+
+![NC Grid Demand Tracker dashboard](docs/img/dashboard.jpg)
+
+The dashboard has five views:
+
+| View | Question it answers |
+|---|---|
+| **Key Numbers** | All-time peak, average daily demand, demand growth this year vs the same days last year, and average forecast error, per region |
+| **Demand Trend** | Weekly demand since 2024: summer and winter peaks, rising year over year (partial weeks excluded with a calculated field) |
+| **Generation Mix** | Monthly generation by fuel group: steady nuclear base load, seasonal gas swings, small renewable share |
+| **Forecast Accuracy** | Monthly average error of Duke's day-ahead forecast (MAPE) |
+| **Peak Hours** | Heatmap of average demand by weekday and hour, both regions combined (last 90 days) |
 
 ## What the data shows (Jan 2024 – Dec 2026)
 

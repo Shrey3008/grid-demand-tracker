@@ -9,3 +9,4 @@ logs/
 .DS_Store
 *.twbr
 dbt/.user.yml
+tableau/grid_demand_dashboard.twb
