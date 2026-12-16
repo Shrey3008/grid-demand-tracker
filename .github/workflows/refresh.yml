@@ -1,6 +1,9 @@
-# Every morning: run the whole pipeline in Docker and commit fresh CSVs.
-# Needs a repository secret named EIA_API_KEY
-# (Settings -> Secrets and variables -> Actions -> New repository secret).
+# Every morning: run the whole pipeline in Docker, commit fresh CSVs, and
+# copy them into the Google Sheet that the Tableau Public dashboard syncs from.
+# Needs repository secrets (Settings -> Secrets and variables -> Actions):
+#   EIA_API_KEY                   required
+#   GOOGLE_SERVICE_ACCOUNT_JSON   optional, for the Google Sheets step
+#   GOOGLE_SHEET_ID               optional, for the Google Sheets step
 name: Daily data refresh
 
 on:
@@ -41,3 +44,11 @@ jobs:
             git commit -m "data: daily refresh $(date -u +%Y-%m-%d)"
             git push
           fi
+
+      - name: Copy CSVs to Google Sheets (for Tableau Public)
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+        run: |
+          pip install -q -r pipeline/requirements-sheets.txt
+          python pipeline/sheets_export.py
