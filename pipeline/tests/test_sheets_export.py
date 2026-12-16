@@ -31,6 +31,7 @@ def test_read_table_keeps_header_and_rows(tmp_path: Path):
 
 def test_skips_without_credentials(monkeypatch, capsys):
     monkeypatch.delenv("GOOGLE_SERVICE_ACCOUNT_JSON", raising=False)
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
     monkeypatch.delenv("GOOGLE_SHEET_ID", raising=False)
     assert main() == 0
     assert "skipped" in capsys.readouterr().out
@@ -77,7 +78,7 @@ def test_main_writes_one_tab_per_table_in_chunks(tmp_path, monkeypatch):
         (tmp_path / f"{name}.csv").write_text("a,is_x\n" + "1,t\n" * 7)
     sheet = FakeSheet()
     fake = types.SimpleNamespace(
-        service_account_from_dict=lambda info: types.SimpleNamespace(open_by_key=lambda key: sheet))
+        service_account_from_dict=lambda info, scopes: types.SimpleNamespace(open_by_key=lambda key: sheet))
     monkeypatch.setitem(sys.modules, "gspread", fake)
     monkeypatch.setattr(sheets_export, "EXPORT_DIR", tmp_path)
     monkeypatch.setattr(sheets_export, "CHUNK_ROWS", 3)
@@ -89,3 +90,39 @@ def test_main_writes_one_tab_per_table_in_chunks(tmp_path, monkeypatch):
     assert titles == [f"{n}.csv" for n in sheets_export.TABLES]  # Sheet1 removed
     # 8 rows (header + 7) in chunks of 3 -> A1, A4, A7
     assert sheet.tabs[0].updates == [("A1", 3), ("A4", 3), ("A7", 2)]
+
+
+def test_keyless_login_uses_application_default_credentials(monkeypatch):
+    """In GitHub Actions the auth step sets GOOGLE_APPLICATION_CREDENTIALS
+    (Workload Identity Federation, no key file); we must use it."""
+    import sys
+    import types
+
+    import sheets_export
+
+    calls = {}
+
+    def fake_default(scopes):
+        calls["scopes"] = scopes
+        return "creds", "my-project"
+
+    fake_auth = types.SimpleNamespace(default=fake_default)
+    fake_google = types.ModuleType("google")
+    fake_google.auth = fake_auth
+    monkeypatch.setitem(sys.modules, "google", fake_google)
+    monkeypatch.setitem(sys.modules, "google.auth", fake_auth)
+    monkeypatch.setitem(sys.modules, "gspread", types.SimpleNamespace(
+        authorize=lambda creds: ("client for", creds)))
+    monkeypatch.delenv("GOOGLE_SERVICE_ACCOUNT_JSON", raising=False)
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/tmp/gha-creds.json")
+
+    assert sheets_export.credentials_kind() == "adc"
+    assert sheets_export.connect() == ("client for", "creds")
+    assert calls["scopes"] == sheets_export.SCOPES
+
+
+def test_skips_without_sheet_id_even_with_credentials(monkeypatch, capsys):
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/tmp/gha-creds.json")
+    monkeypatch.delenv("GOOGLE_SHEET_ID", raising=False)
+    assert main() == 0
+    assert "skipped" in capsys.readouterr().out

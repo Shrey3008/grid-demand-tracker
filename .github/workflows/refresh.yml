@@ -1,9 +1,14 @@
 # Every morning: run the whole pipeline in Docker, commit fresh CSVs, and
 # copy them into the Google Sheet that the Tableau Public dashboard syncs from.
-# Needs repository secrets (Settings -> Secrets and variables -> Actions):
-#   EIA_API_KEY                   required
-#   GOOGLE_SERVICE_ACCOUNT_JSON   optional, for the Google Sheets step
-#   GOOGLE_SHEET_ID               optional, for the Google Sheets step
+# Settings -> Secrets and variables -> Actions:
+#   secret   EIA_API_KEY                     required
+#   secret   GOOGLE_SHEET_ID                 optional, for the Google Sheets step
+#   variable GCP_WORKLOAD_IDENTITY_PROVIDER  optional, keyless Google login:
+#            projects/<number>/locations/global/workloadIdentityPools/github/providers/github
+#   variable GCP_SERVICE_ACCOUNT             optional, the service account's email
+# No Google key file is stored anywhere: GitHub proves "I am this repo" with a
+# short-lived token, and Google swaps it for a short-lived login
+# (Workload Identity Federation).
 name: Daily data refresh
 
 on:
@@ -13,6 +18,7 @@ on:
 
 permissions:
   contents: write           # allows the job to commit the new CSVs
+  id-token: write           # lets the job ask GitHub for an OIDC token (keyless Google login)
 
 jobs:
   refresh:
@@ -45,9 +51,15 @@ jobs:
             git push
           fi
 
+      - name: Log in to Google Cloud (keyless)
+        if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
       - name: Copy CSVs to Google Sheets (for Tableau Public)
         env:
-          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
         run: |
           pip install -q -r pipeline/requirements-sheets.txt

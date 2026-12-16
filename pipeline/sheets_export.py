@@ -10,11 +10,18 @@ Each CSV becomes one tab named like the file (e.g. "fct_daily_demand.csv"),
 so the Tableau workbook keeps the same table and field names it had when it
 read the CSVs directly.
 
-Needs two environment variables (GitHub repository secrets in the workflow):
-  GOOGLE_SERVICE_ACCOUNT_JSON  the service account's key file contents
-  GOOGLE_SHEET_ID              the long id in the sheet's URL
-If either is missing the script prints a note and exits without error, so
-the pipeline still works for anyone who hasn't set up Google Sheets.
+How it logs in to Google (no password, no key file in the repo):
+  In GitHub Actions the google-github-actions/auth step trades GitHub's
+  short-lived OIDC token for short-lived Google credentials ("Workload
+  Identity Federation") and points GOOGLE_APPLICATION_CREDENTIALS at them.
+  This script then picks them up with google.auth.default().
+  GOOGLE_SERVICE_ACCOUNT_JSON (a downloaded key file's contents) also works,
+  for Google accounts that still allow service account keys.
+
+Also needs GOOGLE_SHEET_ID, the long id in the sheet's URL.
+If the sheet id or both kinds of credentials are missing, the script prints a
+note and exits without error, so the pipeline still works for anyone who
+hasn't set up Google Sheets.
 """
 
 from __future__ import annotations
@@ -31,6 +38,10 @@ TABLES = ["dim_regions", "fct_daily_demand", "fct_daily_generation_mix", "fct_ho
 # TRUE / FALSE, or Tableau would read these columns as text.
 BOOLEAN_PREFIXES = ("is_", "had_")
 CHUNK_ROWS = 5000
+SCOPES = [
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/drive",
+]
 
 
 def to_cell(column: str, value: str):
@@ -53,17 +64,36 @@ def read_table(path: Path) -> list[list]:
     return [header] + rows
 
 
-def main() -> int:
-    creds = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
-    sheet_id = os.environ.get("GOOGLE_SHEET_ID", "").strip()
-    if not creds or not sheet_id:
-        print("Google Sheets export skipped: GOOGLE_SERVICE_ACCOUNT_JSON / GOOGLE_SHEET_ID not set.")
-        return 0
+def credentials_kind() -> str | None:
+    """Which login we can use: "key" (key file contents), "adc" (keyless,
+    set up by the auth step in GitHub Actions), or None."""
+    if os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip():
+        return "key"
+    if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip():
+        return "adc"
+    return None
 
+
+def connect():
+    """Log in to Google Sheets and return a gspread client."""
     import gspread  # imported here so the tests don't need it
 
-    client = gspread.service_account_from_dict(json.loads(creds))
-    sheet = client.open_by_key(sheet_id)
+    if credentials_kind() == "key":
+        return gspread.service_account_from_dict(
+            json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"]), scopes=SCOPES)
+    import google.auth
+
+    creds, _project = google.auth.default(scopes=SCOPES)
+    return gspread.authorize(creds)
+
+
+def main() -> int:
+    sheet_id = os.environ.get("GOOGLE_SHEET_ID", "").strip()
+    if not sheet_id or credentials_kind() is None:
+        print("Google Sheets export skipped: GOOGLE_SHEET_ID or Google credentials not set.")
+        return 0
+
+    sheet = connect().open_by_key(sheet_id)
     tabs = {ws.title: ws for ws in sheet.worksheets()}
 
     for name in TABLES:
