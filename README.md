@@ -6,9 +6,9 @@ AI data centers, new factories and population growth are pushing up U.S. power d
 
 It is a small but complete data pipeline: **Python → Postgres → dbt → Tableau**, packaged with **Docker Compose** and refreshed every day by **GitHub Actions**.
 
-> 📊 **Dashboard:** _Tableau Public link coming soon_ · workbook: [`tableau/grid_demand_tracker.twb`](tableau/grid_demand_tracker.twb)
+> 📊 **Live dashboard:** [NC Grid Demand Tracker on Tableau Public](https://public.tableau.com/app/profile/shrey.patel8668/viz/grid_demand_tracker/NCGridDemandTracker) · workbook: [`tableau/grid_demand_tracker.twb`](tableau/grid_demand_tracker.twb)
 
-![NC Grid Demand Tracker dashboard](docs/img/dashboard.jpg)
+[![NC Grid Demand Tracker dashboard](docs/img/dashboard.jpg)](https://public.tableau.com/app/profile/shrey.patel8668/viz/grid_demand_tracker/NCGridDemandTracker)
 
 The dashboard has five views:
 
