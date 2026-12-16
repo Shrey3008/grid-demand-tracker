@@ -753,6 +753,9 @@ AND DATETRUNC(&apos;week&apos;, [date_local]) &gt; DATETRUNC(&apos;week&apos;, {
       <column caption='Avg Forecast Error' datatype='real' default-format='p0.0%' name='[Calculation_9100000000000006]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='AVG([mape_pct]) / 100' />
       </column>
+      <column caption='Generation (MWh, net output above zero)' datatype='integer' name='[Calculation_9100000000000009]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='IIF([generation_mwh] &gt; 0, [generation_mwh], 0)' />
+      </column>
       <column caption='Avg Combined Demand (MWh)' datatype='real' default-format='n#,##0' name='[Calculation_9100000000000008]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='SUM([demand_mwh]) / COUNTD([period_local])' />
       </column>
@@ -761,7 +764,7 @@ AND DATETRUNC(&apos;week&apos;, [date_local]) &gt; DATETRUNC(&apos;week&apos;, {
       </column>
       <column-instance column='[fuel_group]' derivation='None' name='[none:fuel_group:nk]' pivot='key' type='nominal' />
       <extract count='-1' enabled='true' object-id='' units='records' user-specific='false'>
-        <connection access_mode='readonly' author-locale='en_US' class='hyper' dbname='/var/folders/6h/t5n5cn6n04l546ggxc462rwc0000gn/T/tableau-temp/#TableauTemp_1wdxrlr1cs1bcc1cpllid0bsr4c2.hyper' default-settings='hyper' schema='Extract' sslmode='' tablename='Extract' update-time='12/15/2026 07:02:33 PM' username='tableau_internal_user'>
+        <connection access_mode='readonly' author-locale='en_US' class='hyper' dbname='/Users/shrey/Desktop/grid-demand-tracker/tableau/grid_demand_tracker.hyper' default-settings='hyper' schema='Extract' sslmode='' tablename='Extract' update-time='12/15/2026 07:02:33 PM' username='tableau_internal_user'>
           <relation type='collection'>
             <relation name='fct_daily_demand.csv_AB8272AE193A4B06A65EF86BBAA06143' table='[Extract].[fct_daily_demand.csv_AB8272AE193A4B06A65EF86BBAA06143]' type='table' />
             <relation name='dim_regions.csv_891AE490E2D1464B91E669080C71E488' table='[Extract].[dim_regions.csv_891AE490E2D1464B91E669080C71E488]' type='table' />
@@ -1649,6 +1652,10 @@ AND DATETRUNC(&apos;week&apos;, [date_local]) &gt; DATETRUNC(&apos;week&apos;, {
             <column caption='Is Complete Month' datatype='boolean' name='[Calculation_9100000000000002]' role='dimension' type='nominal'>
         <calculation class='tableau' formula='DATETRUNC(&apos;month&apos;, [date_local (fct_daily_generation_mix.csv)]) &lt; DATETRUNC(&apos;month&apos;, { FIXED : MAX([date_local (fct_daily_generation_mix.csv)]) })' />
       </column>
+            <column caption='Generation (MWh, net output above zero)' datatype='integer' name='[Calculation_9100000000000009]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='IIF([generation_mwh] &gt; 0, [generation_mwh], 0)' />
+      </column>
+            <column-instance column='[Calculation_9100000000000009]' derivation='Sum' name='[sum:Calculation_9100000000000009:qk]' pivot='key' type='quantitative' />
             <column-instance column='[fuel_group]' derivation='None' name='[none:fuel_group:nk]' pivot='key' type='nominal' />
             <column-instance column='[short_name]' derivation='None' name='[none:short_name:nk]' pivot='key' type='nominal' />
             <column-instance column='[Calculation_9100000000000002]' derivation='None' name='[none:Calculation_9100000000000002:nk]' pivot='key' type='nominal' />
@@ -1680,7 +1687,7 @@ AND DATETRUNC(&apos;week&apos;, [date_local]) &gt; DATETRUNC(&apos;week&apos;, {
         </view>
         <style>
           <style-rule element='axis'>
-            <format attr='title' class='0' field='[federated.1255yzt1un4xeh1b402880ys85lm].[sum:generation_mwh:qk]' scope='rows' value='MWh per month' />
+            <format attr='title' class='0' field='[federated.1255yzt1un4xeh1b402880ys85lm].[sum:Calculation_9100000000000009:qk]' scope='rows' value='MWh per month' />
             <format attr='title' class='0' field='[federated.1255yzt1un4xeh1b402880ys85lm].[tmn:date_local (fct_daily_generation_mix.csv):qk]' scope='cols' value='Month' />
           </style-rule>
         </style>
@@ -1695,7 +1702,7 @@ AND DATETRUNC(&apos;week&apos;, [date_local]) &gt; DATETRUNC(&apos;week&apos;, {
             </encodings>
           </pane>
         </panes>
-        <rows>([federated.1255yzt1un4xeh1b402880ys85lm].[none:short_name:nk] * [federated.1255yzt1un4xeh1b402880ys85lm].[sum:generation_mwh:qk])</rows>
+        <rows>([federated.1255yzt1un4xeh1b402880ys85lm].[none:short_name:nk] * [federated.1255yzt1un4xeh1b402880ys85lm].[sum:Calculation_9100000000000009:qk])</rows>
         <cols>[federated.1255yzt1un4xeh1b402880ys85lm].[tmn:date_local (fct_daily_generation_mix.csv):qk]</cols>
       </table>
       <simple-id uuid='{EDAA964F-3B62-442A-BAF9-69DCDA658950}' />

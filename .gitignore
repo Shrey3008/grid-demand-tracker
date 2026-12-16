@@ -10,3 +10,6 @@ logs/
 *.twbr
 dbt/.user.yml
 tableau/grid_demand_dashboard.twb
+
+# Tableau extract (rebuilt from exports/)
+tableau/*.hyper
