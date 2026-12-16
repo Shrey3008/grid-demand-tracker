@@ -64,3 +64,36 @@ def test_parse_rows_fuel_uses_fueltype():
     [row] = parse_rows("fuel_daily", rows)
     assert row["category"] == "NUC"
     assert row["category_name"] == "Nuclear"
+
+
+def test_fetch_all_retries_after_a_timeout(monkeypatch):
+    """One slow answer from EIA should be retried, not crash the daily run."""
+    import requests
+
+    import eia_client
+
+    monkeypatch.setattr(eia_client.time, "sleep", lambda s: None)
+
+    class Resp:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"response": {"total": 1, "data": [{
+                "period": "2026-01-01T05", "respondent": "DUK", "type": "D", "value": "100"}]}}
+
+    class FlakySession:
+        calls = 0
+
+        def get(self, url, params, timeout):
+            self.calls += 1
+            if self.calls == 1:
+                raise requests.ReadTimeout("slow")
+            return Resp()
+
+    session = FlakySession()
+    pages = list(eia_client.fetch_all("region_hourly", "key", ["DUK"], "2026-01-01", session=session))
+    assert session.calls == 2
+    assert pages[0][0]["value"] == 100.0

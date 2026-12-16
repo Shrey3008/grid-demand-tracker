@@ -128,10 +128,16 @@ def fetch_all(
     while True:
         params = build_params(dataset, api_key, regions, start, offset)
         for attempt in range(max_retries):
-            resp = session.get(url, params=params, timeout=60)
+            wait = 2**attempt * 5
+            try:
+                resp = session.get(url, params=params, timeout=60)
+            except (requests.Timeout, requests.ConnectionError) as err:
+                # EIA sometimes takes over a minute to answer: wait and retry.
+                print(f"  EIA did not answer ({type(err).__name__}); retrying in {wait}s")
+                time.sleep(wait)
+                continue
             # 429 = too many requests, 5xx = server trouble: wait and retry.
             if resp.status_code == 429 or resp.status_code >= 500:
-                wait = 2**attempt * 5
                 print(f"  EIA returned {resp.status_code}; retrying in {wait}s")
                 time.sleep(wait)
                 continue
