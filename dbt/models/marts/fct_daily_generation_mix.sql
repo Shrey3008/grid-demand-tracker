@@ -1,5 +1,8 @@
 -- One row per region, per day, per fuel: how much power each source made
 -- and its share of that day's total generation.
+-- Storage (pumped hydro, batteries) is its own group: EIA reports it as net
+-- output, which is usually negative because pumping/charging uses more power
+-- than is later released. Negative values never count toward the day total.
 with fuel as (
     select * from {{ ref('stg_eia__fuel_daily') }}
 ),
@@ -21,6 +24,7 @@ select
         when fuel_code in ('SUN', 'WND', 'WAT', 'SNB', 'WNB', 'GEO') then 'Renewable'
         when fuel_code = 'NUC' then 'Nuclear'
         when fuel_code in ('NG', 'COL', 'OIL') then 'Fossil'
+        when fuel_code in ('PS', 'BAT') then 'Storage'
         else 'Other'
     end                                     as fuel_group,
     generation_mwh,

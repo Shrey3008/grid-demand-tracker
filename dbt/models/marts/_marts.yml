@@ -35,4 +35,4 @@ models:
       - name: fuel_group
         data_tests:
           - accepted_values:
-              values: ["Renewable", "Nuclear", "Fossil", "Other"]
+              values: ["Renewable", "Nuclear", "Fossil", "Storage", "Other"]

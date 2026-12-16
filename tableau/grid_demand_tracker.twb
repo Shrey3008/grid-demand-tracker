@@ -1366,6 +1366,7 @@ AND DATETRUNC(&apos;week&apos;, [date_local]) &gt; DATETRUNC(&apos;week&apos;, {
             <map to='#9c755f'><bucket>&quot;Fossil&quot;</bucket></map>
             <map to='#59a14f'><bucket>&quot;Renewable&quot;</bucket></map>
             <map to='#bab0ac'><bucket>&quot;Other&quot;</bucket></map>
+            <map to='#76b7b2'><bucket>&quot;Storage&quot;</bucket></map>
           </encoding>
           <encoding attr='color' field='[none:short_name:nk]' type='palette'>
             <map to='#1f77b4'><bucket>&quot;Duke Carolinas&quot;</bucket></map>
@@ -1657,6 +1658,12 @@ AND DATETRUNC(&apos;week&apos;, [date_local]) &gt; DATETRUNC(&apos;week&apos;, {
           <filter class='categorical' column='[federated.1255yzt1un4xeh1b402880ys85lm].[none:Calculation_9100000000000002:nk]'>
             <groupfilter function='member' level='[none:Calculation_9100000000000002:nk]' member='true' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
           </filter>
+          <filter class='categorical' column='[federated.1255yzt1un4xeh1b402880ys85lm].[none:fuel_group:nk]'>
+            <groupfilter function='except' user:ui-domain='database' user:ui-enumeration='exclusive' user:ui-marker='enumerate'>
+              <groupfilter function='level-members' level='[none:fuel_group:nk]' />
+              <groupfilter function='member' level='[none:fuel_group:nk]' member='&quot;Storage&quot;' />
+            </groupfilter>
+          </filter>
           <manual-sort column='[federated.1255yzt1un4xeh1b402880ys85lm].[none:fuel_group:nk]' direction='ASC'>
             <dictionary>
               <bucket>&quot;Other&quot;</bucket>
@@ -1667,6 +1674,7 @@ AND DATETRUNC(&apos;week&apos;, [date_local]) &gt; DATETRUNC(&apos;week&apos;, {
           </manual-sort>
           <slices>
             <column>[federated.1255yzt1un4xeh1b402880ys85lm].[none:Calculation_9100000000000002:nk]</column>
+            <column>[federated.1255yzt1un4xeh1b402880ys85lm].[none:fuel_group:nk]</column>
           </slices>
           <aggregation value='true' />
         </view>

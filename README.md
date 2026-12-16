@@ -82,10 +82,11 @@ Other commands: `make test` (Python unit tests), `make psql` (SQL prompt on the 
 
 ## Design notes
 
-- **Why CSV and not a live database connection?** Tableau Public (the free version) can't connect to Postgres. The pipeline exports the final tables instead, and the daily job keeps those files fresh.
+- **Why CSV and not a live database connection?** Tableau Public (the free version) can't connect to Postgres. The pipeline exports the final tables instead, and the daily job keeps those files fresh. Tableau Public can't refresh from these files on its own, so the published dashboard is a snapshot that gets republished from them.
 - **Why upsert instead of insert?** EIA publishes data within hours and then corrects it. Re-pulling the last 3 days and updating changed rows keeps the data correct without reloading everything.
 - **Bad readings:** EIA-930 data sometimes has zero or missing demand for an hour. These hours are flagged (`is_missing_demand`) and left out of daily totals instead of being silently deleted.
 - **Missing values in disguise:** in Jan–Feb 2026, EIA published a forecast of **0** for hundreds of Duke Progress East hours. Counted as real forecasts, they made 2026 accuracy look 2.5× worse than it was (9.3% vs 3.8% MAPE). The model now treats a zero forecast as missing, and a dbt warning test (`warn_zero_forecasts_from_source`) reports how many such hours exist on every run (504 today).
+- **Storage is not generation:** from March 2025 EIA reports Duke's pumped-storage hydro and batteries as their own fuel types. Their net output is usually negative (pumping water uphill uses more power than it later returns), which pulled the stacked "Other" area below zero. They now have their own `Storage` group, negative values never count toward daily shares, and the generation-mix chart leaves storage out.
 - **Time zones:** hourly data arrives in UTC and is converted to Eastern time for daily totals, so a "day" matches what people in North Carolina experience.
 
 ## Tech stack
