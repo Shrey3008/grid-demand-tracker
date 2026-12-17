@@ -48,6 +48,7 @@ jobs:
             echo "No data changes today."
           else
             git commit -m "data: daily refresh $(date -u +%Y-%m-%d)"
+            git pull --rebase   # in case main moved while the pipeline ran
             git push
           fi
 
