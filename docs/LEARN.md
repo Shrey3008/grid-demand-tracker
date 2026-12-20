@@ -67,11 +67,34 @@ docker compose run --rm --no-deps dbt docs generate --profiles-dir .
 
 ## Day 5: GitHub Actions
 
-[`.github/workflows/refresh.yml`](../.github/workflows/refresh.yml) is a recipe GitHub runs on its own computers every day at 7 AM Eastern: check out the code, `make run`, commit the new CSVs. The API key is stored as a GitHub **secret**, never in the code. The `.env` file is in `.gitignore` for the same reason.
+[`.github/workflows/refresh.yml`](../.github/workflows/refresh.yml) is a recipe GitHub runs on its own computers every day at 7 AM Eastern:
+
+1. check out the code and run `make run` (ingest → dbt → export),
+2. commit the new CSVs,
+3. log in to Google and copy the CSVs into a Google Sheet ([`pipeline/sheets_export.py`](../pipeline/sheets_export.py)), one tab per table.
+
+The EIA API key is stored as a GitHub **secret**, never in the code. The `.env` file is in `.gitignore` for the same reason.
+
+**How does GitHub log in to Google without a password or key file?** This is called **Workload Identity Federation**. Think of it like a hotel key card:
+
+- GitHub gives each run a signed, short-lived ID card (an **OIDC token**) that says "I am a run of the repo `Shrey3008/grid-demand-tracker`".
+- Google Cloud has been told once: "trust ID cards from GitHub, but only for that repo" (a *workload identity pool* and *provider*).
+- Google checks the card and hands back a login for the robot account `grid-sheets-writer` that works for one hour.
+- The Google Sheet is shared with that robot account as Editor, so it can write the data.
+
+Nothing secret is stored, so nothing can leak. Google often blocks downloadable key files for this reason, and it happened in this project. The `google-github-actions/auth` step does the swap; `permissions: id-token: write` in the workflow is what allows the run to ask GitHub for the ID card.
+
+Interview line: *"The daily job authenticates to Google with keyless Workload Identity Federation: GitHub's OIDC token is exchanged for short-lived credentials scoped to one repo, so there are no long-lived service account keys."*
+
+One more lesson from this project: the EIA API sometimes answers slowly or with a 504 error. [`eia_client.py`](../pipeline/eia_client.py) waits and **retries** (5 s, 10 s, 20 s, …) instead of failing the whole run.
 
 ## Day 6–7: Tableau
 
-See [TABLEAU.md](TABLEAU.md).
+See [TABLEAU.md](TABLEAU.md) for how the charts were built.
+
+How the live dashboard stays fresh: the published workbook reads the **Google Sheet**, not the CSV files. On public.tableau.com the viz has **"Keep this data in sync"** turned on, so Tableau re-reads the sheet about once a day. The daily GitHub job fills the sheet in the morning, so the dashboard updates by itself and nobody needs to open Tableau.
+
+Why not connect Tableau straight to the CSVs or to Postgres? Tableau Public (the free version) can't refresh from either one. A Google Sheet is the only source it refreshes on its own.
 
 ## Words to know
 

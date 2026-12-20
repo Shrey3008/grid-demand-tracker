@@ -4,7 +4,7 @@
 
 AI data centers, new factories and population growth are pushing up U.S. power demand faster than it has grown in decades. This project tracks it for the two Duke Energy grid regions that serve North Carolina, using public hourly data from the U.S. Energy Information Administration (EIA).
 
-It is a small but complete data pipeline: **Python → Postgres → dbt → Tableau**, packaged with **Docker Compose** and refreshed every day by **GitHub Actions**.
+It is a small but complete data pipeline: **Python → Postgres → dbt → Google Sheets → Tableau**, packaged with **Docker Compose** and refreshed every day by **GitHub Actions**, so the live dashboard updates itself.
 
 > 📊 **Live dashboard:** [NC Grid Demand Tracker on Tableau Public](https://public.tableau.com/app/profile/shrey.patel8668/viz/grid_demand_tracker/NCGridDemandTracker) · workbook: [`tableau/grid_demand_tracker.twb`](tableau/grid_demand_tracker.twb)
 
@@ -36,7 +36,8 @@ flowchart LR
     A[EIA Open Data API<br/>hourly grid data] -->|Python ingest<br/>incremental upsert| B[(Postgres<br/>raw schema)]
     B -->|dbt models<br/>+ 18 data tests| C[(Postgres<br/>analytics_marts)]
     C -->|Python export| D[CSV files<br/>exports/]
-    D --> E[Tableau Public<br/>dashboard]
+    D -->|Python + keyless<br/>Google login| G[Google Sheet<br/>one tab per table]
+    G -->|daily sync| E[Tableau Public<br/>dashboard]
     F[GitHub Actions<br/>daily 7 AM ET] -.runs.-> A
 ```
 
@@ -47,7 +48,9 @@ Everything runs in four Docker containers defined in [`docker-compose.yml`](dock
 | 1 | `db` | Postgres 16 database. Data lives in a Docker volume, so it survives restarts. |
 | 2 | `ingest` | [`pipeline/ingest.py`](pipeline/ingest.py) calls the EIA API page by page and **upserts** rows into `raw` tables. Later runs re-pull only the last 3 days, because EIA revises recent data. |
 | 3 | `dbt` | [`dbt/models`](dbt/models) clean the raw data (staging views) and build analysis tables (marts). dbt **data tests** check for duplicates, missing keys, invalid categories and impossible values. |
-| 4 | `export` | [`pipeline/export.py`](pipeline/export.py) writes the mart tables to [`exports/`](exports) as CSV for Tableau Public. |
+| 4 | `export` | [`pipeline/export.py`](pipeline/export.py) writes the mart tables to [`exports/`](exports) as CSV. |
+
+In GitHub Actions one more step runs after these: [`pipeline/sheets_export.py`](pipeline/sheets_export.py) copies each CSV into its own tab of a Google Sheet, which the Tableau Public dashboard reads.
 
 ## Data model
 
@@ -78,11 +81,12 @@ Other commands: `make test` (Python unit tests), `make psql` (SQL prompt on the 
 ## Automation
 
 - [`ci.yml`](.github/workflows/ci.yml): on every push, runs the unit tests and builds the Docker images.
-- [`refresh.yml`](.github/workflows/refresh.yml): every day at 7 AM Eastern, runs the full pipeline in Docker and commits updated CSVs to `exports/`.
+- [`refresh.yml`](.github/workflows/refresh.yml): every day at 7 AM Eastern, runs the full pipeline in Docker, commits updated CSVs to `exports/`, and copies them into the Google Sheet. Tableau Public re-reads that sheet about once a day, so the published dashboard stays current with no manual step.
+- **No Google key file anywhere.** The workflow logs in to Google with **Workload Identity Federation**: GitHub gives the job a short-lived token that proves "I am a run of `Shrey3008/grid-demand-tracker`", and Google trades it for a one-hour login as the `grid-sheets-writer` service account. Nothing long-lived can leak, and only this repository is trusted.
 
 ## Design notes
 
-- **Why CSV and not a live database connection?** Tableau Public (the free version) can't connect to Postgres. The pipeline exports the final tables instead, and the daily job keeps those files fresh. Tableau Public can't refresh from these files on its own, so the published dashboard is a snapshot that gets republished from them.
+- **Why a Google Sheet between the CSVs and Tableau?** Tableau Public (the free version) can't connect to Postgres, and it can't re-read CSV files on its own. The one source it refreshes by itself is a Google Sheet ("Keep this data in sync"). So the daily job exports the final tables to CSV (kept in git as a readable history) and copies them into a sheet, one tab per table, named like the CSV files so the workbook kept its relationships. The tables are small (about 23,000 rows in all), well within Google Sheets' limits.
 - **Why upsert instead of insert?** EIA publishes data within hours and then corrects it. Re-pulling the last 3 days and updating changed rows keeps the data correct without reloading everything.
 - **Bad readings:** EIA-930 data sometimes has zero or missing demand for an hour. These hours are flagged (`is_missing_demand`) and left out of daily totals instead of being silently deleted.
 - **Missing values in disguise:** in Jan–Feb 2026, EIA published a forecast of **0** for hundreds of Duke Progress East hours. Counted as real forecasts, they made 2026 accuracy look 2.5× worse than it was (9.3% vs 3.8% MAPE). The model now treats a zero forecast as missing, and a dbt warning test (`warn_zero_forecasts_from_source`) reports how many such hours exist on every run (504 today).
@@ -91,7 +95,7 @@ Other commands: `make test` (Python unit tests), `make psql` (SQL prompt on the 
 
 ## Tech stack
 
-Python 3.12 (requests, psycopg, pytest) · PostgreSQL 16 · dbt Core 1.8 · Docker Compose · GitHub Actions · Tableau Public
+Python 3.12 (requests, psycopg, gspread, pytest) · PostgreSQL 16 · dbt Core 1.8 · Docker Compose · GitHub Actions · Google Sheets API + Workload Identity Federation · Tableau Public
 
 ## Data source
 

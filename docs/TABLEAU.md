@@ -35,6 +35,16 @@ Bonus sheet: a **heatmap** with `hour_local` on Columns, weekday of `date_local`
 - the `📊 Dashboard` line at the top of `README.md`
 - your portfolio and CV project entry
 
-## 5. Refreshing the published dashboard
+## 5. Keeping the published dashboard up to date (automatic)
 
-Tableau Public can't pull CSVs from GitHub by itself. To update: `git pull` (gets the CSVs the daily job committed) → open the workbook → *Data → Refresh All Extracts* → *Save to Tableau Public*. About 2 minutes; doing it once a week is plenty.
+Tableau Public can't read files from GitHub, but it **can** re-read a Google Sheet every day. So the daily GitHub Actions job also copies the four CSVs into one Google Sheet (one tab per table, see `pipeline/sheets_export.py`), and the published dashboard reads that sheet.
+
+How the dashboard was switched over (a one-time job, already done):
+
+1. Open `tableau/grid_demand_tracker.twb` → *Data → New Data Source* → **Google Drive** → sign in → pick the sheet.
+2. Build the same relationships as in step 1: `fct_daily_demand` → `dim_regions`, and from `dim_regions` to `fct_daily_generation_mix` and `fct_hourly_demand`, all on `region_code`.
+3. *Data → Replace Data Source*: old CSV source → new Google source.
+4. **Fix the red fields.** A field that exists in several tables gets the table name added. With CSVs that was `Date Local (Fct Daily Generation Mix.csv)`; with Google Sheets it is `Date Local (Fct!Daily!Generation!Mix.csv)`. Drag the new field onto every red pill. In calculated fields such as *Is Complete Month*, swap in the new name.
+5. *File → Save to Tableau Public* with the **same name** (`grid_demand_tracker`), so the link stays the same. Tick **Keep this data in sync with Google Sheets**.
+
+After that nobody has to do anything: GitHub refreshes the sheet at 12:00 UTC and Tableau Public re-reads it once a day. To force an update right away, open the viz on public.tableau.com while signed in and click **Request Update**.
